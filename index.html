@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>FHベイズ診断サポートツール（LDL・家族歴・黄色腫）</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        sans-serif;
+      line-height: 1.5;
+    }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #f5f6fa;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 20px 18px 24px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+    }
+    h1 {
+      font-size: 1.4rem;
+      margin-top: 0;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      font-size: 0.9rem;
+      color: #555;
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-top: 16px;
+      margin-bottom: 4px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px 16px;
+      margin-bottom: 12px;
+    }
+    .card {
+      border-radius: 12px;
+      border: 1px solid #dde1f0;
+      padding: 10px 12px;
+      background: #fafbff;
+    }
+    .card-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .radio-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.85rem;
+    }
+    label {
+      cursor: pointer;
+    }
+    input[type="number"] {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #ccd1e0;
+      font-size: 0.9rem;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    input[type="number"]:focus {
+      outline: none;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.2);
+    }
+    button {
+      margin-top: 8px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .results {
+      margin-top: 18px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #f3f4ff;
+      border: 1px solid #d2d4ff;
+      font-size: 0.9rem;
+    }
+    .results-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 0;
+      border-bottom: 1px dashed #d0d2f5;
+    }
+    .results-row:last-child {
+      border-bottom: none;
+    }
+    .label { color: #333; }
+    .value { font-weight: 600; }
+    .value.small { font-weight: 500; font-size: 0.85rem; color: #444; }
+    .note {
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: #666;
+    }
+    .error {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: #b91c1c;
+    }
+  </style>
+</head>
+
+<body>
+<div class="container">
+  <h1>FHベイズ診断サポートツール</h1>
+  <div class="subtitle">
+    LDL値・家族歴・腱黄色腫から事前確率を推定し、<br>
+    遺伝学的検査の陽性／陰性後の確率を計算します。
+  </div>
+
+  <!-- 臨床情報 -->
+  <div class="section-title">① 臨床情報（事前確率を推定）</div>
+  <div class="grid">
+
+    <div class="card">
+      <div class="card-title">LDL-C（未治療推定）</div>
+      <div class="radio-group">
+        <label><input type="radio" name="ldlCat" value="lt190" checked> ＜190 mg/dL</label>
+        <label><input type="radio" name="ldlCat" value="l190_249"> 190–249 mg/dL</label>
+        <label><input type="radio" name="ldlCat" value="ge250"> ≥250 mg/dL</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">家族歴（早発CAD または FH）</div>
+      <div class="radio-group">
+        <label><input type="radio" name="famHx" value="none" checked> なし</label>
+        <label><input type="radio" name="famHx" value="yes"> あり</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">腱黄色腫</div>
+      <div class="radio-group">
+        <label><input type="radio" name="xanthoma" value="none" checked> なし</label>
+        <label><input type="radio" name="xanthoma" value="yes"> あり</label>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 検査性能 -->
+  <div class="section-title">② 検査の性能（感度・特異度）</div>
+  <div class="grid">
+    <div>
+      <label>感度（%）</label>
+      <input id="sensitivity" type="number" value="70" min="1" max="99.9" step="0.1">
+    </div>
+
+    <div>
+      <label>特異度（%）</label>
+      <input id="specificity" type="number" value="99.9" min="90" max="99.999" step="0.001">
+    </div>
+  </div>
+
+  <button onclick="calculate()">計算する</button>
+  <div id="error" class="error"></div>
+
+  <!-- 結果表示 -->
+  <div id="results" class="results" style="display:none;">
+    <h2>③ 計算結果</h2>
+
+    <div class="results-row">
+      <div class="label">推定事前確率</div>
+      <div class="value" id="preProb"></div>
+    </div>
+    <div class="results-row">
+      <div class="label">陽性尤度比 LR⁺</div>
+      <div class="value small" id="lrPos"></div>
+    </div>
+    <div class="results-row">
+      <div class="label">陰性尤度比 LR⁻</div>
+      <div class="value small" id="lrNeg"></div>
+    </div>
+    <div class="results-row">
+      <div class="label">FHである確率（陽性時）</div>
+      <div class="value" id="postPos"></div>
+    </div>
+    <div class="results-row">
+      <div class="label">FHである確率（陰性時）</div>
+      <div class="value" id="postNeg"></div>
+    </div>
+
+    <div class="note">
+      ※計算式（陽性）：Ppost(+) = (LR⁺ × Ppre) / {1 + (LR⁺ − 1) × Ppre}<br>
+      ※計算式（陰性）：Ppost(−) = (LR⁻ × Ppre) / {1 + (LR⁻ − 1) × Ppre}
+    </div>
+  </div>
+</div>
+
+<script>
+/**
+ * 事前確率テーブル（%）
+ * LDL × 家族歴 × 腱黄色腫
+ *   lt190      : <190 mg/dL
+ *   l190_249   : 190–249 mg/dL
+ *   ge250      : ≥250 mg/dL
+ *
+ * 値は「腱黄色腫の寄与をマイルド」にした調整用たたき台です。
+ */
+function getPretestProbability() {
+  const ldl = document.querySelector('input[name="ldlCat"]:checked')?.value;
+  const fam = document.querySelector('input[name="famHx"]:checked')?.value;
+  const xan = document.querySelector('input[name="xanthoma"]:checked')?.value;
+
+  if (!ldl || !fam || !xan) {
+    return null;
+  }
+
+  let prePct = null;
+
+  if (ldl === "lt190" && fam === "none" && xan === "none") prePct = 0.3;
+  else if (ldl === "lt190" && fam === "yes"  && xan === "none") prePct = 0.9;
+  else if (ldl === "lt190" && fam === "none" && xan === "yes")  prePct = 1.2;
+  else if (ldl === "lt190" && fam === "yes"  && xan === "yes")  prePct = 3.5;
+
+  else if (ldl === "l190_249" && fam === "none" && xan === "none") prePct = 5.0;
+  else if (ldl === "l190_249" && fam === "yes"  && xan === "none") prePct = 14.0;
+  else if (ldl === "l190_249" && fam === "none" && xan === "yes")  prePct = 17.0;
+  else if (ldl === "l190_249" && fam === "yes"  && xan === "yes")  prePct = 39.0;
+
+  else if (ldl === "ge250" && fam === "none" && xan === "none") prePct = 50.0;
+  else if (ldl === "ge250" && fam === "yes"  && xan === "none") prePct = 75.0;
+  else if (ldl === "ge250" && fam === "none" && xan === "yes")  prePct = 80.0;
+  else if (ldl === "ge250" && fam === "yes"  && xan === "yes")  prePct = 92.0;
+
+  return prePct;
+}
+
+function calculate() {
+  const errEl = document.getElementById("error");
+  const resultsEl = document.getElementById("results");
+  errEl.textContent = "";
+  resultsEl.style.display = "none";
+
+  const prePct = getPretestProbability();
+  if (prePct === null) {
+    errEl.textContent = "すべての臨床情報を選択してください。";
+    return;
+  }
+
+  const sePct = parseFloat(document.getElementById("sensitivity").value);
+  const spPct = parseFloat(document.getElementById("specificity").value);
+
+  if (
+    isNaN(sePct) || isNaN(spPct) ||
+    sePct <= 0 || sePct >= 100 ||
+    spPct <= 0 || spPct > 100
+  ) {
+    errEl.textContent = "感度・特異度を0〜100%の範囲で入力してください。";
+    return;
+  }
+
+  const Ppre = prePct / 100.0;
+  const Se = sePct / 100.0;
+  let Sp = spPct / 100.0;
+  if (Sp >= 0.999999) Sp = 0.999999;
+
+  const lrPos = Se / (1 - Sp);
+  const lrNeg = (1 - Se) / Sp;
+
+  const postPos = (lrPos * Ppre) / (1 + (lrPos - 1) * Ppre);
+  const postNeg = (lrNeg * Ppre) / (1 + (lrNeg - 1) * Ppre);
+
+  document.getElementById("preProb").textContent = prePct.toFixed(1) + " %";
+  document.getElementById("lrPos").textContent = lrPos.toFixed(1);
+  document.getElementById("lrNeg").textContent = lrNeg.toFixed(2);
+  document.getElementById("postPos").textContent = (postPos * 100).toFixed(1) + " %";
+  document.getElementById("postNeg").textContent = (postNeg * 100).toFixed(1) + " %";
+
+  resultsEl.style.display = "block";
+}
+</script>
+</body>
+</html>
